@@ -283,7 +283,10 @@ def _exception_route_metadata(exc: BaseException) -> tuple[int, str, bool, str, 
             except (TypeError, ValueError):
                 request_count = 0
         current = current.__cause__ or current.__context__
-    if status_code == 401:
+    from .provider_health import is_auth_unavailable
+
+    unavailable = status_code == 503 and is_auth_unavailable(exc)
+    if status_code == 401 or unavailable:
         code = "provider_auth_failed"
     elif status_code == 403:
         code = "provider_permission_denied"
@@ -310,7 +313,7 @@ def _exception_route_metadata(exc: BaseException) -> tuple[int, str, bool, str, 
         retryable = True
     elif not code:
         code = "provider_call_failed"
-    if status_code in {400, 401, 403, 422} or (
+    if unavailable or status_code in {400, 401, 403, 422} or (
         status_code == 404 and code != "provider_model_candidate_unavailable"
     ):
         retryable = False

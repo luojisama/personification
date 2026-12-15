@@ -238,6 +238,7 @@ config = SimpleNamespace(
     personification_whitelist=[], personification_sticker_probability=0.0,
     personification_sticker_path="", personification_git_auto_update=False,
     personification_labeler_enabled=False, personification_qzone_enabled=False,
+    personification_qq_official_enabled=False,
     personification_route_probe_daily_enabled=False, personification_skills_path=None,
     personification_skill_sources=[], personification_plugin_knowledge_build_enabled=False,
     personification_data_dir=str(data_dir),

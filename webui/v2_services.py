@@ -140,6 +140,16 @@ def _trace_elapsed_ms(trace: dict[str, Any]) -> int | None:
     return max(0, int((max(stamps) - min(stamps)) * 1000))
 
 
+def _confirmed_latency_ms(trace: dict[str, Any]) -> int | None:
+    for stage in reversed(trace.get("stages") or []):
+        if isinstance(stage, dict) and stage.get("key") == "delivery_complete":
+            value = stage.get("confirmed_latency_ms")
+            if stage.get("status") == "ok" and type(value) is int and value >= 0:
+                return value
+            break
+    return None
+
+
 def _percentile(values: list[int], percentile: float) -> int | None:
     if not values:
         return None
@@ -198,6 +208,7 @@ async def build_agent_runtime_snapshot(runtime: Any, bot_id: str = "") -> dict[s
         }
 
     recent = [_recent_trace_summary(trace, now=now, timeout=timeout) for trace in traces]
+    confirmed = [value for trace in traces if (value := _confirmed_latency_ms(trace)) is not None]
     active_rows = [item for item in recent if item["state"] == "running"]
     stale_rows = [item for item in recent if item["state"] == "stale"]
     elapsed = [int(item["elapsed_ms"]) for item in recent if isinstance(item.get("elapsed_ms"), int)]
@@ -257,6 +268,9 @@ async def build_agent_runtime_snapshot(runtime: Any, bot_id: str = "") -> dict[s
         "event_loop_p95_ms": event_loop.get("p95_ms"),
         "turn_p50_ms": _percentile(elapsed, 0.50),
         "turn_p95_ms": _percentile(elapsed, 0.95),
+        "confirmed_latency_count": len(confirmed),
+        "confirmed_latency_p50_ms": _percentile(confirmed, 0.50),
+        "confirmed_latency_p95_ms": _percentile(confirmed, 0.95),
         "rss_bytes": process.get("rss_bytes"),
         "peak_rss_bytes": process.get("peak_rss_bytes"),
         "background_tasks": int(tasks.get("total", 0) or 0),

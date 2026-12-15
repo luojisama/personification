@@ -155,9 +155,29 @@ def test_agent_snapshot_maps_buffer_and_admission_fields_without_reporter_leaks(
     monkeypatch.setattr(v2_services, "load_inner_state", lambda *_args, **_kwargs: asyncio.sleep(0, result={}))
     runtime = SimpleNamespace(plugin_config=SimpleNamespace(personification_response_timeout=120, personification_agent_enabled=True))
     snapshot = asyncio.run(v2_services.build_agent_runtime_snapshot(runtime))
+    assert snapshot["confirmed_latency_count"] == 0
+    assert snapshot["confirmed_latency_p95_ms"] is None
     assert snapshot["waiting_turns"] == 7
     assert snapshot["admission_waiting_turns"] == 7
     assert {key: snapshot[key] for key in ("buffered_sessions", "buffered_messages", "processing_buffer_sessions", "oldest_buffer_age_ms", "next_buffer_fire_ms")} == {"buffered_sessions": 2, "buffered_messages": 5, "processing_buffer_sessions": 1, "oldest_buffer_age_ms": 99, "next_buffer_fire_ms": 123}
     rendered = repr(snapshot)
     for forbidden in ("聊天正文", "123456", r"C:\secret", "token"):
         assert forbidden not in rendered
+
+
+def test_agent_snapshot_counts_only_confirmed_deliveries(monkeypatch) -> None:
+    def recent(*, limit):
+        assert limit == 80
+        return [
+            {"stages": [{"key": "delivery_complete", "status": status, "confirmed_latency_ms": latency}]}
+            for status, latency in [("ok", 1550), ("ok", 3200), ("warn", 9000), ("ok", None)]
+        ]
+
+    monkeypatch.setattr(v2_services.reply_turn_trace, "query_recent", recent)
+    monkeypatch.setattr(v2_services, "list_bot_identities", lambda *_args: asyncio.sleep(0, result=[]))
+    monkeypatch.setattr(v2_services, "load_inner_state", lambda *_args: asyncio.sleep(0, result={}))
+    runtime = SimpleNamespace(plugin_config=SimpleNamespace())
+    snapshot = asyncio.run(v2_services.build_agent_runtime_snapshot(runtime))
+    assert snapshot["confirmed_latency_count"] == 2
+    assert snapshot["confirmed_latency_p50_ms"] == 1550
+    assert snapshot["confirmed_latency_p95_ms"] == 3200

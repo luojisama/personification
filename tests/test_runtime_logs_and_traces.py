@@ -887,3 +887,23 @@ def test_process_view_keeps_legacy_schema_prepare_out_of_tool_and_network_durati
     assert view["items"][1]["category"] == "provider"
     assert view["items"][1]["duration_ms"] == 9000
     assert [item["key"] for item in view["summary"]["slow_stages"]] == ["provider_request"]
+
+
+def test_confirmed_latency_from_trigger_to_delivery(_db_tmp, monkeypatch) -> None:
+    traces = load_personification_module("plugin.personification.core.reply_turn_trace")
+    commit = load_personification_module("plugin.personification.handlers.reply_commit")
+    services = load_personification_module("plugin.personification.webui.v2_services")
+    state = {"_reply_received_monotonic": 10.0}
+    with monkeypatch.context() as clock:
+        clock.setattr(commit.time, "monotonic", lambda: 13.25)
+        commit.mark_reply_delivery_complete(state)
+        assert "reply_confirmed_latency_ms" not in state
+        commit.mark_reply_delivery_confirmed(state)
+        commit.mark_reply_delivery_complete(state)
+    for status, value, expected in (("ok", state["reply_confirmed_latency_ms"], 3250),
+                                    ("warn", 123, None), ("ok", None, None), ("ok", -1, None)):
+        trace_id = traces.start_trace(detail={"source": "test"})
+        traces.record_stage(trace_id=trace_id, key="delivery_complete", label="交付完成",
+                            status=status, confirmed_latency_ms=value)
+        trace = traces.get_trace(trace_id)
+        assert services._confirmed_latency_ms(trace) == expected

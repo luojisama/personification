@@ -721,8 +721,10 @@ async def process_yaml_response_logic(
         detail: str = "",
         hint: str = "",
         elapsed_ms: int | None = None,
+        confirmed_latency_ms: int | None = None,
     ) -> None:
         reply_turn_trace.record_stage(
+            confirmed_latency_ms=confirmed_latency_ms,
             key=key,
             label=label,
             status=status,
@@ -3863,6 +3865,7 @@ async def process_yaml_response_logic(
     bookkeeping_started_at = time.monotonic()
     _trace_stage(
         key="delivery_complete",
+        confirmed_latency_ms=reply_commit_state.get("reply_confirmed_latency_ms"),
         label="交付完成",
         status="warn" if delivery_partial or delivery_unknown else "ok",
         detail=(

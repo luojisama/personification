@@ -2109,6 +2109,7 @@ async def handle_reply_event(
         and (is_private_session or is_direct_mention or is_reply_to_bot or targets_bot)
     )
     state["reply_required"] = reply_required
+    state["_reply_received_monotonic"] = received_monotonic_at
     state.setdefault("received_wall_at", time.time())
     event_plain_text = _extract_plain_text(event)
     shared_contents, forward_bundle = _extract_shared_content_context(event)

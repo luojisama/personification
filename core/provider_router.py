@@ -1083,6 +1083,8 @@ def _is_retryable_provider_error(error: Exception) -> bool:
     if getattr(error, "_personification_deadline_exhausted", False):
         return True
     status = _error_http_status(error)
+    if status == 503 and _provider_error_kind(error) == "auth_unavailable":
+        return False
     canonical_code = ""
     current: BaseException | None = error
     seen: set[int] = set()
@@ -1130,6 +1132,8 @@ def _provider_failure_code(error: Exception) -> str:
             canonical_code = code
         current = current.__cause__ or current.__context__
     status = _error_http_status(error)
+    if status == 503 and _provider_error_kind(error) == "auth_unavailable":
+        return "provider_auth_failed"
     if status == 401:
         return "provider_auth_failed"
     if status == 403:

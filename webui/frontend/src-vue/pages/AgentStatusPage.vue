@@ -54,6 +54,14 @@
               <div><dt>当前 / 峰值内存</dt><dd>{{ bytes(data.rss_bytes) }} / {{ bytes(data.peak_rss_bytes) }}</dd></div>
               <div><dt>事件循环 p50 / p95</dt><dd>{{ data.event_loop_p50_ms ?? '—' }} / {{ data.event_loop_p95_ms ?? '—' }} ms</dd></div>
               <div><dt>回合 p50 / p95</dt><dd>{{ formatDuration(data.turn_p50_ms) }} / {{ formatDuration(data.turn_p95_ms) }}</dd></div>
+              <div>
+                <dt>收消息至确认送达 p50 / p95</dt>
+                <dd v-if="data.confirmed_latency_count">
+                  {{ formatDuration(data.confirmed_latency_p50_ms ?? null) }} / {{ formatDuration(data.confirmed_latency_p95_ms ?? null) }}
+                  <br>最近 80 轮中 {{ data.confirmed_latency_count }} 条
+                </dd>
+                <dd v-else>暂无确认送达样本</dd>
+              </div>
               <div><dt>后台任务</dt><dd>{{ data.background_tasks }} 个 · {{ data.background_failures }} 次失败 · 缓存 {{ formatInteger(data.cache_entries) }}</dd></div>
             </dl>
           </Panel>

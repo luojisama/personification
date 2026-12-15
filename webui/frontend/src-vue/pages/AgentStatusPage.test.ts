@@ -40,6 +40,9 @@ const mockSnapshot: AgentRuntimeSnapshot = {
   event_loop_p95_ms: 8,
   turn_p50_ms: 600,
   turn_p95_ms: 1400,
+  confirmed_latency_count: 7,
+  confirmed_latency_p50_ms: 1800,
+  confirmed_latency_p95_ms: 3100,
   rss_bytes: 150 * 1024 * 1024,
   peak_rss_bytes: 200 * 1024 * 1024,
   background_tasks: 4,
@@ -111,6 +114,7 @@ describe("AgentStatusPage", () => {
     expect(wrapper.text()).toContain("缓冲");
     expect(wrapper.text()).toContain("当前路由支持");
     expect(wrapper.text()).toContain("Chunk 数");
+    expect(wrapper.text()).toContain("最近 80 轮中 7 条");
     expect(wrapper.text()).toContain("QQ 端在工具循环和审阅完成后才展示完整气泡");
     expect(wrapper.html()).not.toContain("content_delta");
     expect(wrapper.html()).not.toContain("provider_body");

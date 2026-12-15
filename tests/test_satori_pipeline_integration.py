@@ -181,18 +181,21 @@ def test_satori_private_text_and_multimedia_reach_real_processor_provider_and_se
         # fits in 50ms on every host.
         await asyncio.wait_for(processed.wait(), timeout=2.0)
     asyncio.run(run())
-    assert len(observed) >= 2, (len(observed), logs, states)
-    image_parts = [
-        part
+    # Generation and independent final review each need the same original.
+    # The duplicated inbound URL must be deduplicated within each request.
+    assert len(observed) == 2, (len(observed), logs, states)
+    images_by_request = [
+        [
+            part["image_url"]["url"]
+            for message in request
+            for part in (message.get("content") if isinstance(message.get("content"), list) else [])
+            if isinstance(part, dict) and part.get("type") == "image_url"
+        ]
         for request in observed
-        for message in request
-        for part in (message.get("content") if isinstance(message.get("content"), list) else [])
-        if isinstance(part, dict) and part.get("type") == "image_url"
     ]
-    assert len(image_parts) == 1, (extracted_images, wire_inputs, [
-        (message.get("role"), type(message.get("content")).__name__, repr(message.get("content"))[:300])
-        for request in observed for message in request
-    ])
+    assert [len(images) for images in images_by_request] == [1, 1], (extracted_images, wire_inputs)
+    assert images_by_request[0] == images_by_request[1]
+    assert images_by_request[0][0].startswith("data:image/png;base64,")
     assert sent and "看到了" in sent[-1] and "[CQ:" not in sent[-1], (states, logs, dispatch_errors)
 
 

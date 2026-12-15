@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import json
 import threading
 import time
 from typing import Any
@@ -28,13 +29,49 @@ _EMA_ALPHA = 0.3
 _STATS_LOCK = threading.Lock()
 
 # 错误分类：仅用于诊断，不影响排序
-_ERROR_KINDS = {"timeout", "rate_limit", "5xx", "4xx", "connect", "vision_unavailable", "other"}
+_ERROR_KINDS = {"timeout", "rate_limit", "5xx", "4xx", "connect", "vision_unavailable", "other", "auth_unavailable"}
+
+
+def is_auth_unavailable(error: BaseException) -> bool:
+    """识别网关的结构化 503 错误，不扫描异常字符串或模型正文。"""
+    current: BaseException | None = error
+    for _ in range(6):
+        if current is None:
+            break
+        response = getattr(current, "response", None)
+        if response is not None:
+            if getattr(response, "status_code", None) != 503:
+                return False
+            try:
+                body = response.content
+                if not isinstance(body, (bytes, str)) or len(body) > 65536:
+                    return False
+                payload = json.loads(body)
+            except (AttributeError, RuntimeError, ValueError, RecursionError):
+                return False
+            detail = payload.get("error", payload) if isinstance(payload, dict) else None
+            if not isinstance(detail, dict):
+                return False
+            if detail.get("code") == "auth_unavailable":
+                return True
+            # CLIProxyAPI #6851 wraps this in a generic internal_server_error.
+            message = detail.get("message")
+            prefix = "auth_unavailable: no auth available"
+            return (
+                detail is not payload
+                and isinstance(message, str)
+                and (message == prefix or message.startswith(prefix + " ("))
+            )
+        current = current.__cause__ or current.__context__
+    return False
 
 
 def classify_error(exc: Exception | str) -> str:
     """把异常归类成有限的 kind 标签。"""
     if exc is None:
         return ""
+    if isinstance(exc, Exception) and is_auth_unavailable(exc):
+        return "auth_unavailable"
     text = f"{type(exc).__name__} {exc}".lower()
     if "timeout" in text or "timed out" in text:
         return "timeout"
@@ -293,6 +330,7 @@ def compute_cooldown_seconds(failures: int, *, is_rate_limit: bool = False, retr
 
 __all__ = [
     "classify_error",
+    "is_auth_unavailable",
     "record_request_result",
     "get_stats",
     "get_all_stats",

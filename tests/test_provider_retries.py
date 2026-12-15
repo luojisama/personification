@@ -407,3 +407,36 @@ def test_mixed_vision_unavailable_preserves_visual_fallback_signal(monkeypatch) 
 
 def test_rate_limit_retry_after_is_capped() -> None:
     assert provider_router._provider_retry_delay(_HttpError(429, retry_after="900"), 0) == 30.0
+
+
+@pytest.mark.parametrize("body_json", [
+    b'{"error":{"code":"auth_unavailable","message":"private-body"}}',
+    b'{"error":{"code":"internal_server_error","message":"auth_unavailable: no auth available (providers=private-body)"}}',
+])
+def test_auth_unavailable_skips_retries_only_for_gateway_errors(monkeypatch, body_json) -> None:
+    from plugin.personification.core import ai_routes as routes
+    error = _HttpError(503)
+    for body in (b'{"error":{"message":"auth_unavailable"}}', b'not json', b'{"code":"overloaded"}'):
+        error.response.content = body
+        assert provider_router._is_retryable_provider_error(error)
+        assert routes._exception_route_metadata(error)[2]
+    error.response.content = body_json
+    wrapped = RuntimeError("wrapper")
+    wrapped.__cause__ = error
+    assert routes._exception_route_metadata(wrapped)[:3] == (503, "provider_auth_failed", False)
+    calls = []
+
+    async def call(provider, *_args, **_kwargs):
+        calls.append(provider["name"])
+        if provider["name"] == "main":
+            raise wrapped
+        return _success()
+
+    monkeypatch.setattr(provider_router, "_call_provider_once", call)
+    monkeypatch.setattr(provider_router, "PROVIDER_FAILURE_STATE", {})
+    response, errors, attempts, _ = asyncio.run(provider_router._try_provider_chain(
+        [_provider("main"), _provider("backup")], messages=[], plugin_config=SimpleNamespace(), logger=_Logger(),
+    ))
+    assert calls == ["main", "backup"]
+    assert response is not None and attempts[0]["code"] == "provider_auth_failed"
+    assert "auth_unavailable" in str(errors) and "private-body" not in str(errors)

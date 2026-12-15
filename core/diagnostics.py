@@ -25,8 +25,9 @@ _INFO = "info"
 
 _PROVIDER_PROBE_TIMEOUT = 20
 _HTTP_PROBE_TIMEOUT = 8
+_PROBE_EXPECTED = "BLUE71"
 _PROBE_MESSAGES = [
-    {"role": "system", "content": "回复一个字：好"},
+    {"role": "system", "content": f"只回复校验码 {_PROBE_EXPECTED}，不要添加任何其他内容。"},
     {"role": "user", "content": "在吗"},
 ]
 
@@ -110,8 +111,14 @@ async def _probe_provider(cfg: Any, provider: dict, *, key: str, label: str) -> 
         return _check(key, label, _ERROR, detail=f"调用超时（>{_PROVIDER_PROBE_TIMEOUT}s）",
                       hint="检查该 provider 的网络/代理或换源")
     except Exception as exc:
-        return _check(key, label, _ERROR, detail=f"调用失败：{str(exc)[:200]}",
-                      hint="多为 api_key 错误、地址不对、额度耗尽或网络不通")
+        from .provider_health import classify_error
+
+        kind = classify_error(exc)
+        if kind == "auth_unavailable":
+            return _check(key, label, _ERROR, detail="调用失败，网关没有可用的上游凭据",
+                          hint="检查上游账号与授权状态，恢复后重新体检", diagnostic_code=kind)
+        return _check(key, label, _ERROR, detail="调用失败",
+                      hint="请检查模型地址、授权、额度和网络连接", diagnostic_code=f"provider_{kind}")
     ms = int((time.monotonic() - started) * 1000)
     blocked = detect_api_block(resp)
     content = str(getattr(resp, "content", "") or "").strip()
@@ -119,8 +126,12 @@ async def _probe_provider(cfg: Any, provider: dict, *, key: str, label: str) -> 
     if blocked:
         return _check(key, label, _ERROR, detail=f"被安全策略拦截：{blocked}（{model}，{ms}ms）",
                       hint="该 provider 对内容审查严格，建议换 provider 或软化提示词")
+    if content == _PROBE_EXPECTED:
+        return _check(key, label, _OK, detail=f"调用正常，系统指令校验通过（{model}，{ms}ms）")
     if content:
-        return _check(key, label, _OK, detail=f"调用正常（{model}，{ms}ms，返回 {len(content)} 字）")
+        return _check(key, label, _WARN, detail=f"模型可达，系统指令校验未通过（{model}，{ms}ms）",
+                      hint="请复测并检查网关是否改写了系统提示词，或模型是否遵循输出格式",
+                      diagnostic_code="provider_system_instruction_mismatch")
     return _check(key, label, _WARN, detail=f"返回空内容（{model}，{ms}ms）",
                   hint="模型可能拒答或上下文为空，建议人工用「模型测试」复核")
 

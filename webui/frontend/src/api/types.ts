@@ -555,6 +555,9 @@ export interface AgentRuntimeSnapshot {
   event_loop_p95_ms: number | null;
   turn_p50_ms: number | null;
   turn_p95_ms: number | null;
+  confirmed_latency_count?: number;
+  confirmed_latency_p50_ms?: number | null;
+  confirmed_latency_p95_ms?: number | null;
   rss_bytes: number | null;
   peak_rss_bytes: number | null;
   background_tasks: number;

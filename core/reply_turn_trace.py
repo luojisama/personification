@@ -364,6 +364,7 @@ def record_stage(
     detail: Any = "",
     hint: str = "",
     elapsed_ms: int | None = None,
+    confirmed_latency_ms: int | None = None,
 ) -> None:
     """Persist observation data under the module's best-effort I/O contract."""
 
@@ -378,6 +379,8 @@ def record_stage(
         "detail": sanitize_text(detail)[:1000],
         "hint": sanitize_text(hint)[:500],
     }
+    if key == "delivery_complete" and status == "ok" and type(confirmed_latency_ms) is int and confirmed_latency_ms >= 0:
+        stage["confirmed_latency_ms"] = confirmed_latency_ms
     if elapsed_ms is not None:
         try:
             stage["elapsed_ms"] = max(0, int(elapsed_ms))

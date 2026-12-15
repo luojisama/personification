@@ -89,6 +89,9 @@ def mark_reply_delivery_confirmed(state: dict[str, Any]) -> None:
 def mark_reply_delivery_complete(state: dict[str, Any]) -> None:
     if bool(state.get(_DELIVERY_CONFIRMED_KEY, False)):
         state[_DELIVERY_COMPLETE_KEY] = True
+        received = state.get("_reply_received_monotonic")
+        if isinstance(received, (float, int)) and 0 < received <= (now := time.monotonic()):
+            state["reply_confirmed_latency_ms"] = round((now - received) * 1000)
 
 
 async def execute_pending_actions(

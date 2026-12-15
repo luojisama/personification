@@ -55,6 +55,9 @@ class _FakeCaller:
         self._c = content
 
     async def chat_with_tools(self, messages, tools, use_builtin_search):
+        if messages[0]["role"] == "system":
+            assert "BLUE71" in messages[0]["content"] and "BLUE71" not in messages[-1]["content"]
+            return _FakeResp("BLUE71")
         return _FakeResp(self._c)
 
 
@@ -98,6 +101,27 @@ def test_health_does_live_model_call(_runtime_context) -> None:
     assert model_keys, "应有逐 provider 的模型调用探测项"
     assert st[model_keys[0]]["status"] == "ok"
     assert "调用正常" in st[model_keys[0]]["detail"]
+
+
+def test_health_checks_system_role_without_exposing_response(monkeypatch) -> None:
+    class Caller:
+        calls = 0
+
+        async def chat_with_tools(self, messages, tools, use_builtin_search):
+            self.calls += 1
+            if self.calls == 1:
+                return _FakeResp("private reply BLUE71")
+            error = RuntimeError("private exception")
+            error.response = SimpleNamespace(status_code=503, content=b'{"error":{"code":"auth_unavailable"}}')
+            raise error
+
+    caller = Caller()
+    monkeypatch.setattr(ai_routes, "build_single_provider_caller", lambda *_args: caller)
+    for status, code in [("warn", "provider_system_instruction_mismatch"), ("error", "auth_unavailable")]:
+        result = asyncio.run(diagnostics._probe_provider(None, {}, key="model", label="test"))
+        assert result["status"] == status and result["diagnostic_code"] == code
+        assert "private" not in str(result)
+    assert caller.calls == 2
 
 
 def test_health_model_call_failure_is_error(_runtime_context, monkeypatch) -> None:

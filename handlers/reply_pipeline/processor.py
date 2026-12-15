@@ -4122,6 +4122,7 @@ async def _process_response_logic_impl(bot: Any, event: Any, state: Dict[str, An
         bookkeeping_started_at = time.monotonic()
         reply_turn_trace.record_stage(
             key="delivery_complete",
+            confirmed_latency_ms=state.get("reply_confirmed_latency_ms"),
             label="交付完成",
             status="warn" if delivery_partial or delivery_unknown else "ok",
             detail=(
