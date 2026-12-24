@@ -318,8 +318,19 @@ a.button:hover { text-decoration: none; }
 :root[data-theme="schale"] .tertiary-navigation a { position: relative; z-index: 0; padding-inline: 12px; color: var(--color-ink); border-bottom-color: transparent; }
 :root[data-theme="schale"] .tertiary-navigation a.active { color: #ffffff; border-bottom-color: transparent; }
 :root[data-theme="schale"] .tertiary-navigation a.active::before { position: absolute; z-index: -1; inset: 8px 0; content: ""; background: linear-gradient(120deg, #1b8ef2, #0b7ad8); border-radius: 4px; transform: skewX(-14deg); box-shadow: 0 3px 10px rgba(11, 122, 216, .3); }
-:root[data-theme="schale"] .panel, :root[data-theme="schale"] .chart-surface { background: #ffffff; border: 1px solid var(--color-line); box-shadow: var(--shadow-sm); }
-:root[data-theme="schale"] .panel-heading { background: #f4faff; border-bottom: 1px solid var(--color-line); }
+/* Schale styling informed by https://github.com/shuiyu67/blue-archive-design */
+:root[data-theme="schale"] .panel, :root[data-theme="schale"] .chart-surface {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 8px 22px rgb(21 125 209 / 9%), 0 2px 5px rgb(21 125 209 / 5%);
+}
+:root[data-theme="schale"] .panel-heading {
+  background:
+    linear-gradient(135deg, transparent 48%, rgb(16 117 201 / 4%) 49% 51%, transparent 52%) 0 0 / 18px 18px,
+    linear-gradient(45deg, transparent 48%, rgb(16 117 201 / 4%) 49% 51%, transparent 52%) 0 0 / 18px 18px,
+    linear-gradient(105deg, #f8fcff, #e8f5ff);
+  border-bottom: 1px solid var(--color-line);
+}
 :root[data-theme="schale"] .panel-title::before { display: inline-block; width: 5px; height: 15px; margin-right: 10px; content: ""; vertical-align: -2px; background: linear-gradient(var(--color-signal), #38a8ff); border-radius: 2px; transform: skewX(-16deg); }
 :root[data-theme="schale"] .metric-rack article { background: #ffffff; border: 1px solid var(--color-line); border-top: 3px solid var(--color-signal); box-shadow: var(--shadow-sm); }
 :root[data-theme="schale"] .metric-rack article > strong { font-family: var(--font-display); color: #082f56; }
@@ -328,8 +339,21 @@ a.button:hover { text-decoration: none; }
 :root[data-theme="schale"] .welcome-label, :root[data-theme="schale"] .app-root .auth-tag { color: var(--color-signal); }
 :root[data-theme="schale"] .welcome-label::before, :root[data-theme="schale"] .app-root .auth-tag::before { background: var(--schale-gold); box-shadow: 0 0 0 4px rgba(245, 184, 0, .3); }
 :root[data-theme="schale"] .button, :root[data-theme="schale"] .app-root .auth-form button { border-radius: var(--radius-full); }
-:root[data-theme="schale"] .button-primary, :root[data-theme="schale"] .app-root .auth-form button[type="submit"] { color: #ffffff; background: linear-gradient(120deg, #1b8ef2, #0b7ad8); border-color: #0968ba; box-shadow: 0 4px 12px rgba(11, 122, 216, .26); }
-:root[data-theme="schale"] .button-primary:hover:not(:disabled) { background: linear-gradient(120deg, #0b7ad8, #075ea8); }
+:root[data-theme="schale"] :is(.button-primary, .app-root .auth-form button[type="submit"]) {
+  color: #fff;
+  background: linear-gradient(115deg, #0874c8, #005da9);
+  border-color: transparent;
+  border-radius: 0;
+  padding-inline: 18px;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  box-shadow: inset 0 2px 0 #76ceff;
+}
+:root[data-theme="schale"] :is(.button-primary, .app-root .auth-form button[type="submit"]):hover:not(:disabled) {
+  background: linear-gradient(115deg, #0066b5, #004c91);
+}
+:root[data-theme="schale"] :is(.button-primary, .app-root .auth-form button[type="submit"]):focus-visible {
+  box-shadow: inset 0 0 0 3px #ffdc57;
+}
 :root[data-theme="schale"] .table-wrap, :root[data-theme="schale"] .trace-table-wrap { background: #ffffff; border: 1px solid var(--color-line); }
 :root[data-theme="schale"] .app-root .auth-card { background: #ffffff; border: 1px solid var(--color-line-strong); box-shadow: 0 18px 44px rgba(11, 122, 216, .14), 8px 8px 0 var(--color-signal-soft); }
 :root[data-theme="schale"] .app-root .auth-illustration { background: #ffffff; border: 1px solid var(--color-line); }
