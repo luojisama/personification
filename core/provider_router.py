@@ -24,7 +24,7 @@ from .provider_types import (
     removed_provider_tombstone,
 )
 from .safety_filter import build_safe_reframe_messages, detect_route_safety_issue
-from .visual_capabilities import error_indicates_vision_unavailable, heuristic_supports_vision
+from .visual_capabilities import catalog_supports_vision, error_indicates_vision_unavailable, heuristic_supports_vision
 from .provider_catalog import expand_bound_catalog_pools, normalize_catalog_pools, normalize_purpose_bindings
 
 
@@ -174,6 +174,8 @@ def _override_provider_model(provider: Dict[str, Any], model_override: str = "")
         cloned["model"] = _normalize_codex_model(override)
     else:
         cloned["model"] = override
+    if cloned["model"] != provider.get("model"):
+        cloned.pop("capabilities", None)
     return cloned
 
 
@@ -1317,9 +1319,7 @@ async def _try_provider_chain(
         # 对不支持视觉的 provider 自动 strip image_url，避免 400
         # （视觉摘要文字已在 system message 中，信息不丢失）
         provider_messages = messages
-        if contains_image_input and not heuristic_supports_vision(
-            provider.get("api_type"), provider.get("model")
-        ):
+        if contains_image_input and not catalog_supports_vision(provider):
             if native_image_required.get():
                 saw_vision_unavailable = True
                 continue

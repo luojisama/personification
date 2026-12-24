@@ -20,6 +20,7 @@ from ...core.current_group_context_tool import register_current_group_context_to
 from ...core.own_group_card_tool import register_own_group_card_tool
 from ...core.error_utils import log_exception
 from ...core.image_input import provider_supports_vision
+from ...core.visual_capabilities import catalog_supports_vision
 from ...core.image_result_cache import image_fingerprint
 from ...core.memory_defaults import DEFAULT_PRIVATE_HISTORY_TURNS, MAX_PRIVATE_HISTORY_TURNS
 from ...core.memory_recall_gate import gate_memory_candidates
@@ -612,11 +613,7 @@ def primary_route_supports_vision(runtime: Any, route_name: str) -> bool:
     providers = list(provider_getter() or []) if callable(provider_getter) else []
     if providers:
         return any(
-            provider_supports_vision(
-                str(provider.get("api_type", "") or "").strip().lower(),
-                str(provider.get("model", "") or "").strip(),
-                route_name=route_name,
-            )
+            catalog_supports_vision(provider, route_name=route_name)
             for provider in providers
             if isinstance(provider, dict)
         )

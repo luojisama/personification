@@ -143,14 +143,14 @@ async def _probe_provider_vision(cfg: Any, provider: dict, *, key: str, label: s
     from .visual_capabilities import (
         _PROBE_IMAGE_DATA_URL,
         error_indicates_vision_unavailable,
-        heuristic_supports_vision,
+        catalog_supports_vision,
         _probe_response_matches_expected,
         set_visual_capability,
     )
 
     api_type = str(provider.get("api_type", "") or "")
     model = str(provider.get("model", "") or "")
-    if not heuristic_supports_vision(api_type, model):
+    if not catalog_supports_vision(provider):
         return _check(
             key,
             label,

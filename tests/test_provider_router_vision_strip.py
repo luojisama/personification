@@ -16,7 +16,7 @@ image_input = load_personification_module("plugin.personification.core.image_inp
 
 
 def test_native_image_request_skips_text_only_provider(monkeypatch) -> None:
-    monkeypatch.setattr(provider_router, "heuristic_supports_vision", lambda *_: False)
+    monkeypatch.setattr(provider_router, "catalog_supports_vision", lambda *_: False)
 
     async def unexpected_call(*_args, **_kwargs):
         raise AssertionError("a text-only route cannot approve a native image request")
@@ -31,6 +31,33 @@ def test_native_image_request_skips_text_only_provider(monkeypatch) -> None:
             messages=messages, plugin_config=None, logger=SimpleNamespace(info=lambda *_: None),
         ))
     assert response is None and unavailable
+
+
+def test_explicit_visual_capability_preserves_native_image(monkeypatch) -> None:
+    provider = provider_router.parse_api_pool_config([{
+        "name": "gateway", "api_type": "openai", "api_url": "https://example.invalid/v1",
+        "api_key": "test", "model": "custom-model",
+        "models": [{"model_id": "custom-model", "capabilities": {"vision": True}}],
+    }])[0]
+    messages = [{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
+    ]}]
+    async def capture(_provider, messages, **_kwargs):
+        assert messages[0]["content"][0]["type"] == "image_url"
+        return provider_router._tool_caller_impl().ToolCallerResponse("stop", "ok", [], {})
+
+    monkeypatch.setattr(provider_router, "_call_provider_with_turn_deadline", capture)
+    with image_input.require_native_image_input(True):
+        response, _, _, unavailable = asyncio.run(provider_router._try_provider_chain(
+            [provider], messages=messages, plugin_config=None, logger=SimpleNamespace(info=lambda *_: None),
+        ))
+    assert response is not None and not unavailable
+    assert not provider_router.catalog_supports_vision(
+        provider_router._override_provider_model(provider, "other-text-model")
+    )
+    assert not provider_router.catalog_supports_vision({
+        "api_type": "openai", "model": "gpt-4o", "capabilities": {"vision": False},
+    })
 
 
 def test_provider_router_treats_mimo_v25_pro_as_multimodal() -> None:

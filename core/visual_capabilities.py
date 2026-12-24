@@ -225,6 +225,21 @@ def provider_supports_vision(
     return heuristic_supports_vision(api_type, model)
 
 
+def catalog_supports_vision(provider: dict, *, route_name: str = "") -> bool:
+    """Use the selected model's capability, preserving explicit negative probe results."""
+    api_type = str(provider.get("api_type") or "")
+    model = str(provider.get("model") or "")
+    if is_removed_provider_type(api_type):
+        return False
+    capabilities = provider.get("capabilities")
+    declared = capabilities.get("vision") if isinstance(capabilities, dict) else None
+    if isinstance(declared, bool):
+        if not declared:
+            return False
+        return not route_name or get_visual_capability(route_name, api_type, model) is not False
+    return provider_supports_vision(api_type, model, route_name=route_name)
+
+
 def provider_supports_video(
     api_type: str,
     model: str | None = None,
