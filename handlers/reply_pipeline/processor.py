@@ -747,6 +747,17 @@ async def process_response_logic(bot: Any, event: Any, state: Dict[str, Any], de
             summary = f"type={type(exc).__name__}"
             if provider_code:
                 summary = f"code={provider_code} {summary} {summarize_provider_route_attempts(exc)}".strip()
+            else:
+                # Report only the deepest plugin source location, never exception text or locals.
+                frame = exc.__traceback__
+                location = ""
+                while frame is not None:
+                    module = frame.tb_frame.f_globals.get("__name__", "")
+                    if isinstance(module, str) and module.startswith("plugin.personification."):
+                        location = f"{module.rsplit('.', 1)[-1]}:{frame.tb_lineno}"
+                    frame = frame.tb_next
+                if location:
+                    summary += f" site={location}"
             _record_reply_exception_diagnostic(
                 trace_mod=trace_mod, trace_id=trace_id, state=state, error=exc,
                 key="provider_failure" if provider_code else "unhandled_exception",
