@@ -540,6 +540,8 @@ async def infer_turn_semantic_frame_with_llm(
         "9. recommend_silence 只有在群聊且明显高歧义、bot 插话风险确实较高时才为 true；"
         "不能只因为本轮是随机插话、没有 @bot 或结构化目标暂为 unclear 就机械静默。"
         "最新消息若是面向群聊的开放表达，且能沿最近同一话题自然推进半步，可以给 false；"
+        "把能否自然接话与是否知道对方在叫谁分开判断。即使指向不明，能针对公开内容简短回应、"
+        "无需猜谁在说谁时，优先接话。第一人称分享、面向全群的提问或可见的趣事都可这样判断。"
         "明确群友点对点对话、纯媒体/回声、私密话题或上下文明显不足时才优先 true。\n"
         "10. 群聊上下文中若标注“回复某人/提及某人/来源=其他插件输出/用户调用其它插件/命令/群聊旁观”，不要把它误认为用户正在要求 bot 解释内容；"
         "明确回复/提及其他群友时应提高插话谨慎度，必要时 recommend_silence=true；"
@@ -613,19 +615,20 @@ async def infer_turn_semantic_frame_with_llm(
             return fallback
         normalized_target = str(message_target or "").strip().lower()
         directed = is_direct_mention or normalized_target in {"target_bot", "bot", "broadcast"}
-        undirected_random_target = normalized_target in {
-            "",
-            "target_unclear",
+        other_target = normalized_target in {
             "target_others",
             "target_external_plugin",
-            "uncertain",
             "others",
             "someone_else",
             "external_plugin",
         }
         if is_group and frame.confidence < 0.4:
             frame.ambiguity_level = "high"
-            if is_random_chat and not directed and undirected_random_target:
+            # Low intent confidence alone must not overwrite a valid participation decision.
+            # Missing or malformed decisions still fail closed for undirected group messages.
+            if is_random_chat and not directed and (
+                other_target or not isinstance(payload.get("recommend_silence"), bool)
+            ):
                 frame.recommend_silence = True
             elif directed:
                 frame.recommend_silence = False

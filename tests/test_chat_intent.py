@@ -160,6 +160,25 @@ def test_low_confidence_undirected_random_group_frame_recommends_silence() -> No
     assert frame.ambiguity_level == "high"
 
 
+def test_unclear_target_preserves_explicit_participation_vote() -> None:
+    class Caller:
+        async def chat_with_tools(self, **kwargs):
+            return type("Response", (), {"content": self.content})()
+
+    caller = Caller()
+    for vote, expected in (('false', False), ('true', True), ('null', True)):
+        caller.content = (
+            '{"chat_intent":"banter","ambiguity_level":"low","confidence":0.2,'
+            f'"recommend_silence":{vote}' + '}'
+        )
+        frame = asyncio.run(chat_intent.infer_turn_semantic_frame_with_llm(
+            "今天终于放假啦", is_group=True, is_random_chat=True,
+            message_target="TARGET_UNCLEAR", tool_caller=caller,
+        ))
+        assert frame.ambiguity_level == "high"
+        assert frame.recommend_silence is expected
+
+
 def test_low_confidence_directed_group_frame_is_not_forced_silent() -> None:
     captured: dict[str, object] = {}
 
